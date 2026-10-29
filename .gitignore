@@ -40,6 +40,7 @@ yarn-error.log*
 
 # private deploy runbook
 DEPLOY.md
+deploy_runbook.md
 
 # database backups
 *.sql
