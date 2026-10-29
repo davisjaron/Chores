@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { IcsExportPanel } from "@/components/ics-export-panel";
 import { todayString } from "@/lib/utils";
 import { toast } from "sonner";
-import { Calendar, Trophy, Settings, Lock, Palette, Check, AlertTriangle, Globe, HardDrive, ChevronRight } from "lucide-react";
+import { Calendar, Trophy, Settings, Lock, Palette, Check, AlertTriangle, Globe, HardDrive, ChevronRight, FileText } from "lucide-react";
 import Link from "next/link";
 
 const THEME_OPTIONS = [
@@ -48,6 +48,11 @@ export default function SettingsPage() {
   const [timezone, setTimezone] = useState("America/Chicago");
   const [resetConfirm, setResetConfirm] = useState("");
   const [resetting, setResetting] = useState(false);
+  const [openSection, setOpenSection] = useState<"password" | "reset" | null>(null);
+
+  function toggleSection(section: "password" | "reset") {
+    setOpenSection((current) => (current === section ? null : section));
+  }
 
   async function load() {
     const res = await fetch("/api/settings");
@@ -320,13 +325,32 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Lock className="h-5 w-5 text-primary" />
-            <CardTitle>Change Password</CardTitle>
+      <Card className={openSection === "password" ? "" : "hover:shadow-md transition-all"}>
+        <CardHeader
+          role="button"
+          tabIndex={0}
+          aria-expanded={openSection === "password"}
+          className="cursor-pointer"
+          onClick={() => toggleSection("password")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              toggleSection("password");
+            }
+          }}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Lock className="h-5 w-5 text-primary" />
+              <CardTitle>Change Password</CardTitle>
+            </div>
+            <ChevronRight
+              className={`h-5 w-5 text-muted-foreground transition-transform ${openSection === "password" ? "rotate-90" : ""}`}
+            />
           </div>
+          <CardDescription>Update your account password.</CardDescription>
         </CardHeader>
+        {openSection === "password" && (
         <CardContent className="space-y-4 max-w-md">
           <div className="space-y-1.5">
             <Label>Current password</Label>
@@ -359,6 +383,7 @@ export default function SettingsPage() {
             {changingPw ? "Changing..." : "Change password"}
           </Button>
         </CardContent>
+        )}
       </Card>
 
       <Link href="/settings/backup" className="block">
@@ -378,16 +403,49 @@ export default function SettingsPage() {
         </Card>
       </Link>
 
-      <Card className="border-red-200">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-red-500" />
-            <CardTitle className="text-red-600">Reset All Data</CardTitle>
+      <Link href="/settings/release-notes" className="block">
+        <Card className="hover:shadow-md transition-all cursor-pointer">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-primary" />
+                <CardTitle>Release Notes</CardTitle>
+              </div>
+              <ChevronRight className="h-5 w-5 text-muted-foreground" />
+            </div>
+            <CardDescription>See recent changes, new features and fixes.</CardDescription>
+          </CardHeader>
+        </Card>
+      </Link>
+
+      <Card className={`border-red-200 ${openSection === "reset" ? "" : "hover:shadow-md transition-all"}`}>
+        <CardHeader
+          role="button"
+          tabIndex={0}
+          aria-expanded={openSection === "reset"}
+          className="cursor-pointer"
+          onClick={() => toggleSection("reset")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              toggleSection("reset");
+            }
+          }}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-red-500" />
+              <CardTitle className="text-red-600">Reset All Data</CardTitle>
+            </div>
+            <ChevronRight
+              className={`h-5 w-5 text-muted-foreground transition-transform ${openSection === "reset" ? "rotate-90" : ""}`}
+            />
           </div>
           <CardDescription>
             Clears all claims, assignments, redemptions, and cash transactions. Children, chores, rewards, and settings are kept.
           </CardDescription>
         </CardHeader>
+        {openSection === "reset" && (
         <CardContent className="space-y-4 max-w-md">
           <div className="space-y-1.5">
             <Label>Type <span className="font-bold">RESET</span> to confirm</Label>
@@ -405,6 +463,7 @@ export default function SettingsPage() {
             {resetting ? "Resetting..." : "Reset all chore data"}
           </Button>
         </CardContent>
+        )}
       </Card>
 
       {settings.mode === "assigned" && <IcsExportPanel />}
