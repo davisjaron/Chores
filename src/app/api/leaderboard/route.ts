@@ -1,29 +1,29 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/api-helpers";
-import { startOfDay, startOfWeek, startOfMonth, startOfYear, format } from "date-fns";
+import { requireAuth, getSettings } from "@/lib/api-helpers";
+import { startOfWeek, startOfMonth, startOfYear, format, parseISO } from "date-fns";
 
 export const dynamic = "force-dynamic";
 
-function dateRangeForPeriod(period: string) {
-  const now = new Date();
+function dateRangeForPeriod(period: string, today: string) {
+  const todayDate = parseISO(today);
   let start: Date;
 
   switch (period) {
     case "daily":
-      start = startOfDay(now);
+      start = todayDate;
       break;
     case "weekly":
-      start = startOfWeek(now, { weekStartsOn: 0 });
+      start = startOfWeek(todayDate, { weekStartsOn: 0 });
       break;
     case "monthly":
-      start = startOfMonth(now);
+      start = startOfMonth(todayDate);
       break;
     case "yearly":
-      start = startOfYear(now);
+      start = startOfYear(todayDate);
       break;
     default:
-      start = startOfWeek(now, { weekStartsOn: 0 });
+      start = startOfWeek(todayDate, { weekStartsOn: 0 });
   }
 
   return format(start, "yyyy-MM-dd");
@@ -33,10 +33,20 @@ export async function GET(request: Request) {
   const { error } = await requireAuth();
   if (error) return error;
 
+  const settings = await getSettings();
   const { searchParams } = new URL(request.url);
   const period = searchParams.get("period") || "weekly";
 
-  const startDate = dateRangeForPeriod(period);
+  const today = settings.timezone
+    ? new Intl.DateTimeFormat("en-CA", {
+        timeZone: settings.timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date())
+    : format(new Date(), "yyyy-MM-dd");
+
+  const startDate = dateRangeForPeriod(period, today);
 
   const children = await prisma.child.findMany({
     where: { active: true },
