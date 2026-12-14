@@ -17,7 +17,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       "Kids can now tap \"Request a Deposit\" on the Account page to ask for cash or points, with an amount and a reason.",
       "Parents see pending requests in a Deposit Requests card on the Dashboard and can approve or deny them. Approving adds the cash or points to the kid's account.",
-      "Every request (amount, reason, date and result) is kept in a Deposit Requests history on the Account page.",
+      "Kids can withdraw (delete) a request while it is still pending.",
+      "Approved requests are removed once approved; the deposit shows up in the account's transaction history. Denied requests stay listed on the Account page.",
     ],
   },
   {

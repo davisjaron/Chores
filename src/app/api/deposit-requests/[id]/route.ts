@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireParent, getSettings } from "@/lib/api-helpers";
+import { requireAuth, requireParent, getSettings } from "@/lib/api-helpers";
 import { todayString } from "@/lib/utils";
 
 export async function PUT(
@@ -51,9 +51,36 @@ export async function PUT(
         });
       }
     }
-    return tx.depositRequest.findUnique({ where: { id: params.id } });
+    if (body.status === "approved") {
+      // The deposit itself is the record; the request is no longer needed.
+      await tx.depositRequest.delete({ where: { id: params.id } });
+    }
+    return true;
   });
 
   if (!result) return NextResponse.json({ error: "Request already resolved" }, { status: 409 });
-  return NextResponse.json(result);
+  return NextResponse.json({ success: true, status: body.status });
+}
+
+// Kids can withdraw their own request while it is still pending.
+export async function DELETE(
+  _request: Request,
+  { params }: { params: { id: string } }
+) {
+  const { session, error } = await requireAuth();
+  if (error) return error;
+
+  const existing = await prisma.depositRequest.findUnique({ where: { id: params.id } });
+  const isOwner = session!.user.role === "kid" && existing?.childId === session!.user.childId;
+  if (!existing || !isOwner) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  const deleted = await prisma.depositRequest.deleteMany({
+    where: { id: params.id, status: "pending" },
+  });
+  if (deleted.count === 0) {
+    return NextResponse.json({ error: "Request already resolved" }, { status: 409 });
+  }
+  return NextResponse.json({ success: true });
 }

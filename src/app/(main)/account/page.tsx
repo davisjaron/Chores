@@ -120,6 +120,17 @@ export default function AccountPage() {
     setRequests(reqRes.ok ? await reqRes.json() : []);
   }
 
+  async function withdrawRequest(id: string) {
+    if (!confirm("Withdraw this request?")) return;
+    const res = await fetch(`/api/deposit-requests/${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      toast.error("Could not withdraw request");
+    } else {
+      toast.success("Request withdrawn");
+    }
+    loadEntries(childId);
+  }
+
   async function submitRequest() {
     setRequestSubmitting(true);
     const res = await fetch("/api/deposit-requests", {
@@ -371,12 +382,25 @@ export default function AccountPage() {
                     {new Date(r.createdAt).toLocaleString()}
                   </p>
                 </div>
-                <Badge
-                  variant={r.status === "approved" ? "success" : r.status === "pending" ? "warning" : "secondary"}
-                  className="text-[10px] px-1.5 py-0 shrink-0"
-                >
-                  {r.status === "approved" ? "Approved" : r.status === "pending" ? "Pending" : "Denied"}
-                </Badge>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Badge
+                    variant={r.status === "pending" ? "warning" : "secondary"}
+                    className="text-[10px] px-1.5 py-0"
+                  >
+                    {r.status === "pending" ? "Pending" : "Denied"}
+                  </Badge>
+                  {!isParent && r.status === "pending" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 w-7 p-0 text-red-400 hover:text-red-600 hover:bg-red-50"
+                      title="Withdraw request"
+                      onClick={() => withdrawRequest(r.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </CardContent>
