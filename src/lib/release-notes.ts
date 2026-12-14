@@ -10,6 +10,17 @@ export type ReleaseNote = {
 // to match the newest entry (new features: minor bump, fixes only: patch bump).
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.3.0",
+    date: "2026-12-14",
+    title: "Kids can request deposits",
+    type: "feature",
+    items: [
+      "Kids can now tap \"Request a Deposit\" on the Account page to ask for cash or points, with an amount and a reason.",
+      "Parents see pending requests in a Deposit Requests card on the Dashboard and can approve or deny them. Approving adds the cash or points to the kid's account.",
+      "Every request (amount, reason, date and result) is kept in a Deposit Requests history on the Account page.",
+    ],
+  },
+  {
     version: "0.2.0",
     date: "2026-10-29",
     title: "Fixed app not loading after a server restart",

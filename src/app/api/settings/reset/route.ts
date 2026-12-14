@@ -8,6 +8,7 @@ export async function POST() {
 
   await prisma.ledgerEntry.deleteMany();
   await prisma.cashTransaction.deleteMany();
+  await prisma.depositRequest.deleteMany();
   await prisma.redemption.deleteMany();
   await prisma.claim.deleteMany();
   await prisma.assignment.deleteMany();

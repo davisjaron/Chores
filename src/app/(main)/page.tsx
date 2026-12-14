@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ChildAvatar } from "@/components/child-avatar";
 import { formatDisplayDate, formatMoney, formatPoints, getContrastText } from "@/lib/utils";
-import { Calendar, CheckCircle2, Clock, ArrowRight, Sparkles, ClipboardCheck, Gift } from "lucide-react";
+import { Calendar, CheckCircle2, Clock, ArrowRight, Sparkles, ClipboardCheck, Gift, HandCoins } from "lucide-react";
 import { toast } from "sonner";
 
 type DashboardData = {
@@ -50,6 +50,14 @@ type DashboardData = {
     pointsSpent: number;
     child: { name: string; color: string | null };
     reward: { name: string; emoji: string | null; pointCost: number };
+  }>;
+  pendingDepositRequests: Array<{
+    id: string;
+    kind: string;
+    amount: number;
+    reason: string;
+    createdAt: string;
+    child: { name: string; color: string | null };
   }>;
   children: Array<{ id: string; name: string; color: string | null; emoji: string | null }>;
   childBalances: Record<string, { pointsBalance: number; cashBalance: number; accountBalance: number }>;
@@ -127,6 +135,21 @@ export default function DashboardPage() {
       const refreshed = await fetch("/api/dashboard").then((r) => r.json());
       setData(refreshed);
     }
+  }
+
+  async function resolveDepositRequest(id: string, status: "approved" | "denied") {
+    const res = await fetch(`/api/deposit-requests/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      toast.success(status === "approved" ? "Deposit approved and added 💰" : "Request denied");
+    } else {
+      toast.error("Could not update request");
+    }
+    const refreshed = await fetch("/api/dashboard").then((r) => r.json());
+    setData(refreshed);
   }
 
   if (loading) {
@@ -376,6 +399,56 @@ export default function DashboardPage() {
                     <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Approve
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => rejectRedemption(r.id)}>
+                    Deny
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {isClaimMode && !isKid && data.pendingDepositRequests && data.pendingDepositRequests.length > 0 && (
+        <Card className="border-emerald-200 bg-emerald-50/30">
+          <CardHeader className="pb-3">
+            <div className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-lg bg-emerald-100 flex items-center justify-center">
+                <HandCoins className="h-4 w-4 text-emerald-600" />
+              </div>
+              <CardTitle className="flex items-center gap-2">
+                Deposit Requests
+                <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700">{data.pendingDepositRequests.length}</Badge>
+              </CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {data.pendingDepositRequests.map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white p-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold"
+                    style={{
+                      backgroundColor: r.child.color || "#7c3aed",
+                      color: getContrastText(r.child.color || "#7c3aed"),
+                    }}
+                  >
+                    {r.child.name}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-medium text-sm">
+                      {r.kind === "cash" ? formatMoney(r.amount) : formatPoints(r.amount)}
+                    </p>
+                    <p className="text-xs text-muted-foreground break-words">{r.reason}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Requested {new Date(r.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="success" onClick={() => resolveDepositRequest(r.id, "approved")}>
+                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Approve
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => resolveDepositRequest(r.id, "denied")}>
                     Deny
                   </Button>
                 </div>

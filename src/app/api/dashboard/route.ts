@@ -72,6 +72,14 @@ export async function GET() {
       })
     : [];
 
+  const pendingDepositRequests = session!.user.role === "parent"
+    ? await prisma.depositRequest.findMany({
+        where: { status: "pending" },
+        include: { child: true },
+        orderBy: { createdAt: "asc" },
+      })
+    : [];
+
   const childBalances: Record<string, ReturnType<typeof calculateBalances>> = {};
   if (settings.mode === "claim" && session!.user.role === "parent") {
     for (const child of children) {
@@ -102,6 +110,7 @@ export async function GET() {
     recentClaims: claims,
     pendingApprovals,
     pendingRedemptions,
+    pendingDepositRequests,
     children,
     childBalances,
   });

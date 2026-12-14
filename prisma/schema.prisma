@@ -34,6 +34,7 @@ model Child {
   ledgerEntries       LedgerEntry[]
   rewardSuggestions   RewardSuggestion[]
   choreAssignments    ChoreAssignment[]
+  depositRequests     DepositRequest[]
 }
 
 model Chore {
@@ -180,6 +181,21 @@ model LedgerEntry {
 
   @@index([childId])
   @@index([date])
+}
+
+model DepositRequest {
+  id         String    @id @default(cuid())
+  childId    String
+  kind       String
+  amount     Float
+  reason     String
+  status     String    @default("pending")
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+  child      Child     @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  @@index([childId])
+  @@index([status])
 }
 
 model BackupConfig {

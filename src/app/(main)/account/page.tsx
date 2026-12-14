@@ -16,7 +16,7 @@ import {
 import { ChildAvatar } from "@/components/child-avatar";
 import { formatMoney, formatPoints } from "@/lib/utils";
 import { toast } from "sonner";
-import { Wallet, Plus, Minus, Trash2, ArrowDownLeft, ArrowUpRight, Zap, Pencil } from "lucide-react";
+import { Wallet, Plus, Minus, Trash2, ArrowDownLeft, ArrowUpRight, Zap, Pencil, HandCoins } from "lucide-react";
 
 type Child = { id: string; name: string; color: string | null; emoji: string | null; active: boolean };
 type LedgerEntry = {
@@ -35,6 +35,16 @@ type PointsEvent = {
   points: number;
   note: string;
 };
+type DepositRequest = {
+  id: string;
+  childId: string;
+  kind: string;
+  amount: number;
+  reason: string;
+  status: string;
+  createdAt: string;
+  resolvedAt: string | null;
+};
 type Balances = {
   cashBalance: number;
   accountBalance: number;
@@ -48,6 +58,12 @@ export default function AccountPage() {
   const [selectedChildId, setSelectedChildId] = useState("");
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [pointsEvents, setPointsEvents] = useState<PointsEvent[]>([]);
+  const [requests, setRequests] = useState<DepositRequest[]>([]);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [requestKind, setRequestKind] = useState<"cash" | "points">("cash");
+  const [requestAmount, setRequestAmount] = useState("");
+  const [requestReason, setRequestReason] = useState("");
+  const [requestSubmitting, setRequestSubmitting] = useState(false);
   const [balances, setBalances] = useState<Balances | null>(null);
   const [activeTab, setActiveTab] = useState<"cash" | "points">("cash");
   const [depositOpen, setDepositOpen] = useState(false);
@@ -87,7 +103,7 @@ export default function AccountPage() {
 
   async function loadEntries(id: string) {
     if (!id) return;
-    const [entryRes, balRes, ptsRes] = await Promise.all([
+    const [entryRes, balRes, ptsRes, reqRes] = await Promise.all([
       fetch(`/api/ledger?childId=${id}`),
       fetch("/api/settings?action=balances", {
         method: "POST",
@@ -95,11 +111,34 @@ export default function AccountPage() {
         body: JSON.stringify({ childId: id }),
       }),
       fetch(`/api/points-history?childId=${id}`),
+      fetch(`/api/deposit-requests?childId=${id}`),
     ]);
     setEntries(await entryRes.json());
     const bal = await balRes.json();
     setBalances({ cashBalance: bal.cashBalance, accountBalance: bal.accountBalance, pointsBalance: bal.pointsBalance });
     setPointsEvents(await ptsRes.json());
+    setRequests(reqRes.ok ? await reqRes.json() : []);
+  }
+
+  async function submitRequest() {
+    setRequestSubmitting(true);
+    const res = await fetch("/api/deposit-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: requestKind, amount: Number(requestAmount), reason: requestReason }),
+    });
+    setRequestSubmitting(false);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      toast.error(err.error || "Failed to send request");
+      return;
+    }
+    toast.success("Request sent! 🙏");
+    setRequestOpen(false);
+    setRequestAmount("");
+    setRequestReason("");
+    setRequestKind("cash");
+    loadEntries(childId);
   }
 
   useEffect(() => {
@@ -309,6 +348,41 @@ export default function AccountPage() {
         </div>
       )}
 
+      {!isParent && (
+        <Button onClick={() => setRequestOpen(true)} className="gap-1.5 w-full sm:w-auto">
+          <HandCoins className="h-4 w-4" /> Request a Deposit
+        </Button>
+      )}
+
+      {requests.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Deposit Requests</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {requests.map((r) => (
+              <div key={r.id} className="flex items-center justify-between gap-2 border rounded-xl p-3">
+                <div className="min-w-0">
+                  <p className="font-medium text-sm">
+                    {r.kind === "cash" ? formatMoney(r.amount) : formatPoints(r.amount)}
+                  </p>
+                  <p className="text-xs text-muted-foreground break-words">{r.reason}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {new Date(r.createdAt).toLocaleString()}
+                  </p>
+                </div>
+                <Badge
+                  variant={r.status === "approved" ? "success" : r.status === "pending" ? "warning" : "secondary"}
+                  className="text-[10px] px-1.5 py-0 shrink-0"
+                >
+                  {r.status === "approved" ? "Approved" : r.status === "pending" ? "Pending" : "Denied"}
+                </Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
@@ -440,6 +514,65 @@ export default function AccountPage() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={requestOpen} onOpenChange={setRequestOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Request a Deposit</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Ask a parent to add cash or points to your account.</p>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>What do you want?</Label>
+              <div className="flex rounded-lg border overflow-hidden">
+                {(["cash", "points"] as const).map((k) => (
+                  <button
+                    type="button"
+                    key={k}
+                    onClick={() => { setRequestKind(k); setRequestAmount(""); }}
+                    className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
+                      requestKind === k ? "bg-primary text-primary-foreground" : "bg-background hover:bg-accent"
+                    }`}
+                  >
+                    {k === "cash" ? "Cash" : "Points"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>{requestKind === "cash" ? "Amount ($)" : "Points"}</Label>
+              <Input
+                type="number"
+                min="0"
+                step={requestKind === "cash" ? "0.01" : "1"}
+                placeholder={requestKind === "cash" ? "10.00" : "50"}
+                value={requestAmount}
+                onChange={(e) => setRequestAmount(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Reason</Label>
+              <Input
+                maxLength={500}
+                placeholder="e.g. Mom promised me for cleaning the garage"
+                value={requestReason}
+                onChange={(e) => setRequestReason(e.target.value)}
+              />
+            </div>
+            <Button
+              onClick={submitRequest}
+              className="w-full"
+              disabled={
+                requestSubmitting ||
+                !requestAmount ||
+                Number(requestAmount) <= 0 ||
+                (requestKind === "points" && !Number.isInteger(Number(requestAmount))) ||
+                !requestReason.trim()
+              }
+            >
+              Send Request
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={depositOpen} onOpenChange={setDepositOpen}>
         <DialogContent>
